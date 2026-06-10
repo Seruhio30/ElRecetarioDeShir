@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Sergio Herrera Rivera">
+    <meta name="description"
+        content="SmartChef is a web application that suggests recipes based on the ingredients users already have at home.">
+    <meta property="og:title" content="SmartChef: Recipe Finder by Ingredients">
+    <meta property="og:description"
+        content="SmartChef is a web application that suggests recipes based on the ingredients users already have at home.">
+    <meta property="og:image" content="">
+    <meta property="og:url" content="">
+    <meta property="og:type" content="website">
+    <title>SmartChef</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans&family=Roboto&display=swap" rel="stylesheet">
+
+</head>
+
+<body>
+    <header>
+        <h1>El Recetario De Shir🍳</h1>
+        <p>Coleccion de mis recetas favoritas, chef Shir!</p>
+
+        <nav class="nav">
+            <ul class="nav-ul">
+                <li class="nav-ul-li">🏠 Inicio</li>
+                <li class="nav-ul-li">👩‍🍳 Quién soy</li>
+                <li class="nav-ul-li">📞 Contacto</li>
+                <li class="nav-ul-li">🍲 Recetas</li>
+                <li class="nav-ul-li">⭐ Favoritos</li>
+            </ul>
+        </nav>
+
+    </header>
+
+    <main>
+        <section>
+            <div class="hero">
+                <h2>Quien Soy</h2>
+                <p>Soy Shirley Herrera Rivera, apasionada por la cocina nacional e internacional.
+                    Me gradué como Chef en la Universidad Hispanoamericana (UH) y he dedicado mi
+                    carrera a explorar sabores, técnicas y experiencias culinarias únicas.
+
+                    Con una amplia trayectoria en pastelería, repostería y barismo, he perfeccionado el arte de
+                    transformar ingredientes simples en creaciones memorables. Actualmente soy dueña
+                    y gerente de QuickBites FAST-Food, empresa especializada en comidas para empresas,
+                    donde combino calidad, rapidez y sabor.
+                </p>
+                <img src="./assets/shirleyHero.jpg" alt="shirley Herrera Rivera">
+            </div>
+        </section>
+
+        <section class="recipes-section">
+            <!-- Filtros -->
+            <div class="filters">
+                <select id="category-filter">
+                    <option value="">Todas las categorias</option>
+                    <option value="national">Nacional</option>
+                    <option value="international">Internacional</option>
+                    <option value="drink">Bebidas</option>
+                </select>
+
+                <select id="country-filter">
+                    <option value="">Todos los países</option>
+                    <option value="Costa Rica">Costa Rica</option>
+                    <option value="España">España</option>
+                    <option value="Francia">Francia</option>
+                    <option value="Perú">Perú</option>
+                    <option value="México">México</option>
+                    <option value="Japón">Japón</option>
+                </select>
+
+                <input type="text" id="search" placeholder="Buscar receta...">
+            </div>
+
+            <!-- Contenedor de cards -->
+            <div id="results"></div>
+
+            <!-- Div para detalle -->
+            <div id="recipe-detail" class="hidden"></div>
+        </section>
+
+        <section>
+            <!-- Card de receta -->
+            <div class="card"> </div>
+
+        </section>
+
+        <footer></footer>
+        <script type="module" src="js/main.js"></script>
+
+
+</body>
+
+</html>
