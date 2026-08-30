@@ -1,0 +1,819 @@
+import {
+    AdminApiError,
+    archiveAdminRecipe,
+    createAdminRecipe,
+    getAdminRecipe,
+    getAdminSession,
+    listAdminRecipes,
+    loginAdmin,
+    logoutAdmin,
+    publishAdminRecipe,
+    restoreAdminRecipe,
+    updateAdminRecipe
+} from './admin-api.js';
+
+const state = {
+    session: null,
+    currentRecipeId: null,
+    currentRecipeStatus: null,
+    page: 0,
+    size: 20,
+    status: '',
+    q: '',
+    pendingAction: null
+};
+
+const elements = {
+    initialLoading: document.querySelector('#initial-loading'),
+    loginView: document.querySelector('#login-view'),
+    adminView: document.querySelector('#admin-view'),
+    sessionActions: document.querySelector('#session-actions'),
+    sessionUser: document.querySelector('#session-user'),
+    logoutButton: document.querySelector('#logout-button'),
+    globalMessage: document.querySelector('#global-message'),
+
+    loginForm: document.querySelector('#login-form'),
+    loginUsername: document.querySelector('#login-username'),
+    loginPassword: document.querySelector('#login-password'),
+    loginError: document.querySelector('#login-error'),
+    loginSubmit: document.querySelector('#login-submit'),
+
+    navRecipes: document.querySelector('#nav-recipes'),
+    navCreate: document.querySelector('#nav-create'),
+
+    recipesView: document.querySelector('#recipes-view'),
+    editorView: document.querySelector('#editor-view'),
+    actionConfirmation: document.querySelector('#action-confirmation'),
+
+    createRecipeButton: document.querySelector('#create-recipe-button'),
+    recipeFilters: document.querySelector('#recipe-filters'),
+    recipeSearch: document.querySelector('#recipe-search'),
+    recipeStatusFilter: document.querySelector('#recipe-status-filter'),
+    recipesLoading: document.querySelector('#recipes-loading'),
+    recipesEmpty: document.querySelector('#recipes-empty'),
+    recipesTableWrapper: document.querySelector('#recipes-table-wrapper'),
+    recipesTableBody: document.querySelector('#recipes-table-body'),
+    recipesPagination: document.querySelector('#recipes-pagination'),
+    previousPage: document.querySelector('#previous-page'),
+    nextPage: document.querySelector('#next-page'),
+    pageInformation: document.querySelector('#page-information'),
+
+    editorModeLabel: document.querySelector('#editor-mode-label'),
+    editorTitle: document.querySelector('#editor-title'),
+    editorSlug: document.querySelector('#editor-slug'),
+    backToRecipes: document.querySelector('#back-to-recipes'),
+    recipeForm: document.querySelector('#recipe-form'),
+    recipeFormError: document.querySelector('#recipe-form-error'),
+    saveRecipe: document.querySelector('#save-recipe'),
+    cancelEditor: document.querySelector('#cancel-editor'),
+
+    recipeName: document.querySelector('#recipe-name'),
+    recipeCuisine: document.querySelector('#recipe-cuisine'),
+    recipeCountry: document.querySelector('#recipe-country'),
+    recipeCategory: document.querySelector('#recipe-category'),
+    recipeType: document.querySelector('#recipe-type'),
+    recipeDifficulty: document.querySelector('#recipe-difficulty'),
+    recipeTime: document.querySelector('#recipe-time'),
+
+    ingredientsList: document.querySelector('#ingredients-list'),
+    stepsList: document.querySelector('#steps-list'),
+    addIngredient: document.querySelector('#add-ingredient'),
+    addStep: document.querySelector('#add-step'),
+
+    confirmationTitle: document.querySelector('#confirmation-title'),
+    confirmationMessage: document.querySelector('#confirmation-message'),
+    confirmAction: document.querySelector('#confirm-action'),
+    cancelAction: document.querySelector('#cancel-action')
+};
+
+const labels = {
+    status: {
+        DRAFT: 'Borrador',
+        PUBLISHED: 'Publicada',
+        ARCHIVED: 'Archivada'
+    },
+    category: {
+        NATIONAL: 'Nacional',
+        INTERNATIONAL: 'Internacional'
+    },
+    type: {
+        MAIN_COURSE: 'Plato principal',
+        SIDE_DISH: 'Acompañamiento',
+        SAUCE: 'Salsa',
+        BASE: 'Base',
+        DESSERT: 'Postre',
+        DRINK: 'Bebida'
+    },
+    difficulty: {
+        EASY: 'Fácil',
+        MEDIUM: 'Media',
+        HARD: 'Difícil'
+    }
+};
+
+function show(element) {
+    element.hidden = false;
+}
+
+function hide(element) {
+    element.hidden = true;
+}
+
+function setButtonLoading(button, loading, loadingText = 'Procesando…') {
+    if (!button.dataset.defaultText) {
+        button.dataset.defaultText = button.textContent.trim();
+    }
+
+    button.disabled = loading;
+    button.textContent = loading
+        ? loadingText
+        : button.dataset.defaultText;
+}
+
+function showGlobalMessage(message, type = 'success') {
+    elements.globalMessage.textContent = message;
+    elements.globalMessage.dataset.type = type;
+    show(elements.globalMessage);
+}
+
+function hideGlobalMessage() {
+    hide(elements.globalMessage);
+    elements.globalMessage.textContent = '';
+    delete elements.globalMessage.dataset.type;
+}
+
+function showLoginError(message) {
+    elements.loginError.textContent = message;
+    show(elements.loginError);
+}
+
+function hideLoginError() {
+    hide(elements.loginError);
+    elements.loginError.textContent = '';
+}
+
+function showRecipeFormError(message) {
+    elements.recipeFormError.textContent = message;
+    show(elements.recipeFormError);
+}
+
+function hideRecipeFormError() {
+    hide(elements.recipeFormError);
+    elements.recipeFormError.textContent = '';
+}
+
+function resetViews() {
+    hide(elements.recipesView);
+    hide(elements.editorView);
+    hide(elements.actionConfirmation);
+    elements.navRecipes.classList.remove('is-active');
+    elements.navCreate.classList.remove('is-active');
+}
+
+function showRecipesView() {
+    resetViews();
+    show(elements.recipesView);
+    elements.navRecipes.classList.add('is-active');
+}
+
+function showEditorView() {
+    resetViews();
+    show(elements.editorView);
+    elements.navCreate.classList.add('is-active');
+}
+
+function showAuthenticatedUi(session) {
+    state.session = session;
+    elements.sessionUser.textContent = session.username;
+    hide(elements.initialLoading);
+    hide(elements.loginView);
+    show(elements.sessionActions);
+    show(elements.adminView);
+}
+
+function showLoggedOutUi(message = '') {
+    state.session = null;
+    state.currentRecipeId = null;
+    state.currentRecipeStatus = null;
+
+    hide(elements.initialLoading);
+    hide(elements.sessionActions);
+    hide(elements.adminView);
+    show(elements.loginView);
+
+    elements.loginPassword.value = '';
+
+    if (message) {
+        showLoginError(message);
+    } else {
+        hideLoginError();
+    }
+
+    elements.loginUsername.focus();
+}
+
+function handleApiError(error, fallbackMessage) {
+    if (error instanceof AdminApiError && error.isAuthenticationError) {
+        showLoggedOutUi('Tu sesión expiró. Inicia sesión nuevamente.');
+        return true;
+    }
+
+    showGlobalMessage(
+        error instanceof AdminApiError
+            ? error.message
+            : fallbackMessage,
+        'error'
+    );
+
+    return false;
+}
+
+function createActionButton(text, action, id, className = 'button-secondary') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `button ${className}`;
+    button.textContent = text;
+    button.dataset.action = action;
+    button.dataset.id = id;
+    return button;
+}
+
+function renderRecipeActions(recipe) {
+    const container = document.createElement('div');
+    container.className = 'table-actions';
+
+    if (recipe.status === 'DRAFT') {
+        container.append(
+            createActionButton('Editar', 'edit', recipe.id),
+            createActionButton('Publicar', 'publish', recipe.id, 'button-primary')
+        );
+    }
+
+    if (recipe.status === 'PUBLISHED') {
+        container.append(
+            createActionButton('Editar', 'edit', recipe.id),
+            createActionButton('Archivar', 'archive', recipe.id, 'button-danger')
+        );
+    }
+
+    if (recipe.status === 'ARCHIVED') {
+        container.append(
+            createActionButton('Restaurar', 'restore', recipe.id, 'button-primary')
+        );
+    }
+
+    return container;
+}
+
+function renderRecipes(recipes) {
+    elements.recipesTableBody.replaceChildren();
+
+    recipes.forEach((recipe) => {
+        const row = document.createElement('tr');
+
+        const values = [
+            recipe.name,
+            labels.status[recipe.status] || recipe.status,
+            labels.category[recipe.category] || recipe.category,
+            recipe.countryCode,
+            labels.type[recipe.type] || recipe.type,
+            labels.difficulty[recipe.difficulty] || recipe.difficulty
+        ];
+
+        values.forEach((value, index) => {
+            const cell = document.createElement('td');
+
+            if (index === 1) {
+                const badge = document.createElement('span');
+                badge.className = 'status-badge';
+                badge.textContent = value;
+                cell.append(badge);
+            } else {
+                cell.textContent = value ?? '—';
+            }
+
+            row.append(cell);
+        });
+
+        const actionsCell = document.createElement('td');
+        actionsCell.append(renderRecipeActions(recipe));
+        row.append(actionsCell);
+
+        elements.recipesTableBody.append(row);
+    });
+}
+
+async function loadRecipes() {
+    hideGlobalMessage();
+    hide(elements.recipesEmpty);
+    hide(elements.recipesTableWrapper);
+    hide(elements.recipesPagination);
+    show(elements.recipesLoading);
+
+    try {
+        const response = await listAdminRecipes({
+            page: state.page,
+            size: state.size,
+            status: state.status,
+            q: state.q
+        });
+
+        hide(elements.recipesLoading);
+
+        if (response.content.length === 0) {
+            show(elements.recipesEmpty);
+            return;
+        }
+
+        renderRecipes(response.content);
+        show(elements.recipesTableWrapper);
+
+        elements.previousPage.disabled = response.page <= 0;
+        elements.nextPage.disabled = !response.hasNext;
+        elements.pageInformation.textContent =
+            `Página ${response.page + 1} de ${Math.max(response.totalPages, 1)}`;
+
+        if (response.totalPages > 1) {
+            show(elements.recipesPagination);
+        }
+    } catch (error) {
+        hide(elements.recipesLoading);
+        handleApiError(error, 'No se pudo cargar el listado de recetas.');
+    }
+}
+
+function createOrderedItem(kind, value = '') {
+    const item = document.createElement('div');
+    item.className = 'ordered-item';
+    item.dataset.kind = kind;
+
+    const field = document.createElement('div');
+    field.className = 'field';
+
+    const label = document.createElement('label');
+
+    const input = document.createElement('textarea');
+    input.required = true;
+
+    if (kind === 'ingredient') {
+        label.textContent = 'Ingrediente';
+        input.maxLength = 1000;
+        input.dataset.role = 'ingredient-text';
+    } else {
+        label.textContent = 'Instrucción';
+        input.dataset.role = 'step-instruction';
+    }
+
+    input.value = value;
+
+    field.append(label, input);
+
+    const actions = document.createElement('div');
+    actions.className = 'ordered-actions';
+
+    actions.append(
+        createActionButton('↑', 'move-up', '', 'button-secondary'),
+        createActionButton('↓', 'move-down', '', 'button-secondary'),
+        createActionButton('Eliminar', 'remove', '', 'button-secondary')
+    );
+
+    item.append(field, actions);
+
+    return item;
+}
+
+function addIngredient(value = '') {
+    elements.ingredientsList.append(createOrderedItem('ingredient', value));
+}
+
+function addStep(value = '') {
+    elements.stepsList.append(createOrderedItem('step', value));
+}
+
+function resetEditor() {
+    state.currentRecipeId = null;
+    state.currentRecipeStatus = 'DRAFT';
+
+    elements.recipeForm.reset();
+    elements.ingredientsList.replaceChildren();
+    elements.stepsList.replaceChildren();
+
+    elements.editorModeLabel.textContent = 'Crear';
+    elements.editorTitle.textContent = 'Nueva receta';
+    elements.editorSlug.textContent = '';
+    hide(elements.editorSlug);
+
+    elements.saveRecipe.textContent = 'Guardar borrador';
+    elements.saveRecipe.dataset.defaultText = 'Guardar borrador';
+
+    addIngredient();
+    addStep();
+
+    hideRecipeFormError();
+}
+
+function populateEditor(recipe) {
+    state.currentRecipeId = recipe.id;
+    state.currentRecipeStatus = recipe.status;
+
+    elements.editorModeLabel.textContent = 'Editar';
+    elements.editorTitle.textContent = recipe.name;
+    elements.editorSlug.textContent = `Slug: ${recipe.slug}`;
+    show(elements.editorSlug);
+
+    elements.recipeName.value = recipe.name ?? '';
+    elements.recipeCuisine.value = recipe.cuisine ?? '';
+    elements.recipeCountry.value = recipe.countryCode ?? '';
+    elements.recipeCategory.value = recipe.category;
+    elements.recipeType.value = recipe.type;
+    elements.recipeDifficulty.value = recipe.difficulty;
+    elements.recipeTime.value = recipe.time ?? '';
+
+    elements.ingredientsList.replaceChildren();
+    elements.stepsList.replaceChildren();
+
+    [...recipe.ingredients]
+        .sort((a, b) => a.position - b.position)
+        .forEach((ingredient) => addIngredient(ingredient.text));
+
+    [...recipe.steps]
+        .sort((a, b) => a.position - b.position)
+        .forEach((step) => addStep(step.instruction));
+
+    if (recipe.ingredients.length === 0) {
+        addIngredient();
+    }
+
+    if (recipe.steps.length === 0) {
+        addStep();
+    }
+
+    elements.saveRecipe.textContent = 'Guardar cambios';
+    elements.saveRecipe.dataset.defaultText = 'Guardar cambios';
+
+    hideRecipeFormError();
+}
+
+function collectOrderedValues(container, selector, fieldName) {
+    return [...container.querySelectorAll('.ordered-item')].map((item, position) => {
+        const input = item.querySelector(selector);
+
+        return {
+            position,
+            [fieldName]: input.value.trim()
+        };
+    });
+}
+
+function buildRecipePayload() {
+    const timeValue = elements.recipeTime.value.trim();
+
+    return {
+        name: elements.recipeName.value.trim(),
+        cuisine: elements.recipeCuisine.value.trim() || null,
+        category: elements.recipeCategory.value,
+        countryCode: elements.recipeCountry.value.trim().toUpperCase(),
+        type: elements.recipeType.value,
+        difficulty: elements.recipeDifficulty.value,
+        time: timeValue === '' ? null : Number(timeValue),
+        ingredients: collectOrderedValues(
+            elements.ingredientsList,
+            '[data-role="ingredient-text"]',
+            'text'
+        ),
+        steps: collectOrderedValues(
+            elements.stepsList,
+            '[data-role="step-instruction"]',
+            'instruction'
+        )
+    };
+}
+
+async function openCreateEditor() {
+    hideGlobalMessage();
+    resetEditor();
+    showEditorView();
+    elements.recipeName.focus();
+}
+
+async function openEditEditor(id) {
+    hideGlobalMessage();
+    showEditorView();
+
+    elements.editorTitle.textContent = 'Cargando receta…';
+    elements.recipeForm.hidden = true;
+
+    try {
+        const recipe = await getAdminRecipe(id);
+        populateEditor(recipe);
+        elements.recipeForm.hidden = false;
+        elements.recipeName.focus();
+    } catch (error) {
+        elements.recipeForm.hidden = false;
+
+        if (!handleApiError(error, 'No se pudo cargar la receta.')) {
+            showRecipesView();
+        }
+    }
+}
+
+function moveOrderedItem(item, direction) {
+    if (direction === 'up' && item.previousElementSibling) {
+        item.parentElement.insertBefore(item, item.previousElementSibling);
+    }
+
+    if (direction === 'down' && item.nextElementSibling) {
+        item.parentElement.insertBefore(item.nextElementSibling, item);
+    }
+}
+
+function handleOrderedEditorClick(event) {
+    const button = event.target.closest('button[data-action]');
+    if (!button) {
+        return;
+    }
+
+    const item = button.closest('.ordered-item');
+    if (!item) {
+        return;
+    }
+
+    const action = button.dataset.action;
+
+    if (action === 'move-up') {
+        moveOrderedItem(item, 'up');
+    }
+
+    if (action === 'move-down') {
+        moveOrderedItem(item, 'down');
+    }
+
+    if (action === 'remove') {
+        item.remove();
+    }
+}
+
+function requestLifecycleConfirmation(action, id) {
+    const config = {
+        publish: {
+            title: 'Publicar receta',
+            message: 'La receta quedará visible en la API pública.',
+            button: 'Publicar'
+        },
+        archive: {
+            title: 'Archivar receta',
+            message: 'La receta dejará de estar disponible públicamente.',
+            button: 'Archivar'
+        },
+        restore: {
+            title: 'Restaurar receta',
+            message: 'La receta volverá al estado DRAFT.',
+            button: 'Restaurar'
+        }
+    }[action];
+
+    if (!config) {
+        return;
+    }
+
+    state.pendingAction = { action, id };
+
+    resetViews();
+    elements.confirmationTitle.textContent = config.title;
+    elements.confirmationMessage.textContent = config.message;
+    elements.confirmAction.textContent = config.button;
+    elements.confirmAction.dataset.defaultText = config.button;
+    show(elements.actionConfirmation);
+    elements.confirmAction.focus();
+}
+
+async function executePendingAction() {
+    if (!state.pendingAction) {
+        return;
+    }
+
+    const { action, id } = state.pendingAction;
+    setButtonLoading(elements.confirmAction, true);
+
+    try {
+        if (action === 'publish') {
+            await publishAdminRecipe(id);
+            showGlobalMessage('Receta publicada correctamente.');
+        }
+
+        if (action === 'archive') {
+            await archiveAdminRecipe(id);
+            showGlobalMessage('Receta archivada correctamente.');
+        }
+
+        if (action === 'restore') {
+            await restoreAdminRecipe(id);
+            showGlobalMessage('Receta restaurada como borrador.');
+        }
+
+        state.pendingAction = null;
+        showRecipesView();
+        await loadRecipes();
+    } catch (error) {
+        handleApiError(error, 'No se pudo completar la acción.');
+    } finally {
+        setButtonLoading(elements.confirmAction, false);
+    }
+}
+
+async function handleLogin(event) {
+    event.preventDefault();
+    hideLoginError();
+    hideGlobalMessage();
+
+    if (!elements.loginForm.reportValidity()) {
+        return;
+    }
+
+    setButtonLoading(elements.loginSubmit, true, 'Ingresando…');
+
+    try {
+        const session = await loginAdmin(
+            elements.loginUsername.value.trim(),
+            elements.loginPassword.value
+        );
+
+        elements.loginPassword.value = '';
+        showAuthenticatedUi(session);
+        showRecipesView();
+        await loadRecipes();
+    } catch (error) {
+        if (error instanceof AdminApiError && error.status === 401) {
+            showLoginError('Usuario o contraseña incorrectos.');
+        } else {
+            showLoginError(
+                error instanceof AdminApiError
+                    ? error.message
+                    : 'No se pudo iniciar sesión.'
+            );
+        }
+    } finally {
+        setButtonLoading(elements.loginSubmit, false);
+    }
+}
+
+async function handleLogout() {
+    setButtonLoading(elements.logoutButton, true, 'Cerrando…');
+
+    try {
+        await logoutAdmin();
+    } catch (error) {
+        if (!(error instanceof AdminApiError && error.isAuthenticationError)) {
+            showGlobalMessage('No se pudo completar el cierre de sesión.', 'error');
+        }
+    } finally {
+        setButtonLoading(elements.logoutButton, false);
+        showLoggedOutUi();
+    }
+}
+
+async function handleRecipeSubmit(event) {
+    event.preventDefault();
+    hideRecipeFormError();
+    hideGlobalMessage();
+
+    if (!elements.recipeForm.reportValidity()) {
+        return;
+    }
+
+    const payload = buildRecipePayload();
+
+    setButtonLoading(elements.saveRecipe, true, 'Guardando…');
+
+    try {
+        const isEditing = state.currentRecipeId !== null;
+
+        const recipe = isEditing
+            ? await updateAdminRecipe(state.currentRecipeId, payload)
+            : await createAdminRecipe(payload);
+
+        state.currentRecipeId = recipe.id;
+        state.currentRecipeStatus = recipe.status;
+
+        showGlobalMessage(
+            isEditing
+                ? 'Receta guardada correctamente.'
+                : 'Borrador creado correctamente.'
+        );
+
+        showRecipesView();
+        await loadRecipes();
+    } catch (error) {
+        if (error instanceof AdminApiError && error.isAuthenticationError) {
+            showLoggedOutUi('Tu sesión expiró. Inicia sesión nuevamente.');
+        } else {
+            showRecipeFormError(
+                error instanceof AdminApiError
+                    ? error.message
+                    : 'No se pudo guardar la receta.'
+            );
+        }
+    } finally {
+        setButtonLoading(elements.saveRecipe, false);
+    }
+}
+
+async function initialize() {
+    try {
+        const session = await getAdminSession();
+        showAuthenticatedUi(session);
+        showRecipesView();
+        await loadRecipes();
+    } catch (error) {
+        if (error instanceof AdminApiError && error.isAuthenticationError) {
+            showLoggedOutUi();
+            return;
+        }
+
+        hide(elements.initialLoading);
+        showLoggedOutUi('No se pudo comprobar la sesión.');
+    }
+}
+
+elements.loginForm.addEventListener('submit', handleLogin);
+elements.logoutButton.addEventListener('click', handleLogout);
+
+elements.navRecipes.addEventListener('click', async () => {
+    showRecipesView();
+    await loadRecipes();
+});
+
+elements.navCreate.addEventListener('click', openCreateEditor);
+elements.createRecipeButton.addEventListener('click', openCreateEditor);
+
+elements.backToRecipes.addEventListener('click', async () => {
+    showRecipesView();
+    await loadRecipes();
+});
+
+elements.cancelEditor.addEventListener('click', async () => {
+    showRecipesView();
+    await loadRecipes();
+});
+
+elements.recipeFilters.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    state.page = 0;
+    state.status = elements.recipeStatusFilter.value;
+    state.q = elements.recipeSearch.value.trim();
+
+    await loadRecipes();
+});
+
+elements.previousPage.addEventListener('click', async () => {
+    if (state.page > 0) {
+        state.page -= 1;
+        await loadRecipes();
+    }
+});
+
+elements.nextPage.addEventListener('click', async () => {
+    state.page += 1;
+    await loadRecipes();
+});
+
+elements.recipesTableBody.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) {
+        return;
+    }
+
+    const id = Number(button.dataset.id);
+    const action = button.dataset.action;
+
+    if (action === 'edit') {
+        await openEditEditor(id);
+        return;
+    }
+
+    requestLifecycleConfirmation(action, id);
+});
+
+elements.recipeForm.addEventListener('submit', handleRecipeSubmit);
+
+elements.addIngredient.addEventListener('click', () => {
+    addIngredient();
+});
+
+elements.addStep.addEventListener('click', () => {
+    addStep();
+});
+
+elements.ingredientsList.addEventListener('click', handleOrderedEditorClick);
+elements.stepsList.addEventListener('click', handleOrderedEditorClick);
+
+elements.confirmAction.addEventListener('click', executePendingAction);
+
+elements.cancelAction.addEventListener('click', async () => {
+    state.pendingAction = null;
+    showRecipesView();
+    await loadRecipes();
+});
+
+initialize();
