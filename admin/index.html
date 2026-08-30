@@ -338,6 +338,64 @@
                             </div>
                         </div>
 
+                        <div class="panel form-section">
+                            <div class="collection-heading">
+                                <div>
+                                    <h3>Imágenes</h3>
+                                    <p class="muted">
+                                        JPEG, PNG o WebP. Máximo 5 MB por archivo.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <p
+                                id="images-save-hint"
+                                class="muted">
+                                Guarda la receta antes de subir imágenes.
+                            </p>
+
+                            <div id="images-manager" hidden>
+                                <div class="image-upload-controls">
+                                    <div class="field">
+                                        <label for="recipe-image-file">
+                                            Seleccionar imagen
+                                        </label>
+                                        <input
+                                            id="recipe-image-file"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp">
+                                    </div>
+
+                                    <button
+                                        id="upload-recipe-image"
+                                        class="button button-secondary"
+                                        type="button">
+                                        Subir imagen
+                                    </button>
+                                </div>
+
+                                <p
+                                    id="images-feedback"
+                                    class="message"
+                                    role="status"
+                                    aria-live="polite"
+                                    hidden>
+                                </p>
+
+                                <div
+                                    id="recipe-images-list"
+                                    class="recipe-images-list"
+                                    aria-live="polite">
+                                </div>
+
+                                <p
+                                    id="recipe-images-empty"
+                                    class="muted">
+                                    Esta receta todavía no tiene imágenes.
+                                </p>
+                            </div>
+                        </div>
+
                         <p
                             id="recipe-form-error"
                             class="field-error"
