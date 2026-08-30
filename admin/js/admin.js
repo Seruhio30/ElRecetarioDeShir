@@ -9,7 +9,11 @@ import {
     logoutAdmin,
     publishAdminRecipe,
     restoreAdminRecipe,
-    updateAdminRecipe
+    updateAdminRecipe,
+    uploadAdminRecipeImage,
+    updateAdminRecipeImage,
+    deleteAdminRecipeImage,
+    buildAdminMediaUrl
 } from './admin-api.js';
 
 const state = {
@@ -79,6 +83,14 @@ const elements = {
     stepsList: document.querySelector('#steps-list'),
     addIngredient: document.querySelector('#add-ingredient'),
     addStep: document.querySelector('#add-step'),
+
+    imagesSaveHint: document.querySelector('#images-save-hint'),
+    imagesManager: document.querySelector('#images-manager'),
+    recipeImageFile: document.querySelector('#recipe-image-file'),
+    uploadRecipeImage: document.querySelector('#upload-recipe-image'),
+    imagesFeedback: document.querySelector('#images-feedback'),
+    recipeImagesList: document.querySelector('#recipe-images-list'),
+    recipeImagesEmpty: document.querySelector('#recipe-images-empty'),
 
     confirmationTitle: document.querySelector('#confirmation-title'),
     confirmationMessage: document.querySelector('#confirmation-message'),
@@ -408,6 +420,7 @@ function resetEditor() {
 
     addIngredient();
     addStep();
+    updateImagesEditor(null);
 
     hideRecipeFormError();
 }
@@ -451,7 +464,125 @@ function populateEditor(recipe) {
     elements.saveRecipe.textContent = 'Guardar cambios';
     elements.saveRecipe.dataset.defaultText = 'Guardar cambios';
 
+    updateImagesEditor(recipe);
     hideRecipeFormError();
+}
+
+function showImagesFeedback(message, type = 'success') {
+    elements.imagesFeedback.textContent = message;
+    elements.imagesFeedback.dataset.type = type;
+    show(elements.imagesFeedback);
+}
+
+function hideImagesFeedback() {
+    hide(elements.imagesFeedback);
+    elements.imagesFeedback.textContent = '';
+    delete elements.imagesFeedback.dataset.type;
+}
+
+function renderRecipeImages(images = []) {
+    elements.recipeImagesList.replaceChildren();
+
+    const sortedImages = [...images]
+        .sort((a, b) => a.position - b.position);
+
+    if (sortedImages.length === 0) {
+        show(elements.recipeImagesEmpty);
+        return;
+    }
+
+    hide(elements.recipeImagesEmpty);
+
+    sortedImages.forEach((image) => {
+        const card = document.createElement('article');
+        card.className = 'recipe-image-card';
+        card.dataset.imageId = image.id;
+
+        const preview = document.createElement('div');
+        preview.className = 'recipe-image-preview';
+
+        const img = document.createElement('img');
+        img.src = buildAdminMediaUrl(image.url);
+        img.alt = image.altText || image.originalFilename || 'Imagen de receta';
+        preview.append(img);
+
+        const details = document.createElement('div');
+        details.className = 'recipe-image-details';
+
+        const meta = document.createElement('p');
+        meta.className = 'recipe-image-meta';
+        meta.textContent =
+            `${image.originalFilename || 'Sin nombre'} · ${image.mediaType}`;
+
+        const altField = document.createElement('div');
+        altField.className = 'field';
+
+        const altLabel = document.createElement('label');
+        altLabel.htmlFor = `recipe-image-alt-${image.id}`;
+        altLabel.textContent = 'Texto alternativo';
+
+        const altInput = document.createElement('input');
+        altInput.id = `recipe-image-alt-${image.id}`;
+        altInput.type = 'text';
+        altInput.maxLength = 500;
+        altInput.value = image.altText || '';
+        altInput.dataset.role = 'image-alt';
+
+        altField.append(altLabel, altInput);
+
+        const primaryLabel = document.createElement('label');
+        primaryLabel.className = 'primary-image-label';
+
+        const primaryInput = document.createElement('input');
+        primaryInput.type = 'radio';
+        primaryInput.name = 'primary-recipe-image';
+        primaryInput.checked = image.primaryImage;
+        primaryInput.dataset.role = 'image-primary';
+
+        primaryLabel.append(
+            primaryInput,
+            document.createTextNode(' Imagen principal')
+        );
+
+        const actions = document.createElement('div');
+        actions.className = 'recipe-image-actions';
+
+        const saveButton = createActionButton(
+            'Guardar imagen',
+            'save-image',
+            image.id,
+            'button-secondary'
+        );
+
+        const deleteButton = createActionButton(
+            'Eliminar',
+            'delete-image',
+            image.id,
+            'button-danger'
+        );
+
+        actions.append(saveButton, deleteButton);
+
+        details.append(meta, altField, primaryLabel, actions);
+        card.append(preview, details);
+        elements.recipeImagesList.append(card);
+    });
+}
+
+function updateImagesEditor(recipe) {
+    hideImagesFeedback();
+
+    if (!recipe?.id) {
+        show(elements.imagesSaveHint);
+        hide(elements.imagesManager);
+        elements.recipeImagesList.replaceChildren();
+        return;
+    }
+
+    hide(elements.imagesSaveHint);
+    show(elements.imagesManager);
+    elements.recipeImageFile.value = '';
+    renderRecipeImages(recipe.images || []);
 }
 
 function collectOrderedValues(container, selector, fieldName) {
@@ -553,6 +684,112 @@ function handleOrderedEditorClick(event) {
     }
 }
 
+async function reloadCurrentRecipeImages() {
+    if (!state.currentRecipeId) {
+        return;
+    }
+
+    const recipe = await getAdminRecipe(state.currentRecipeId);
+    updateImagesEditor(recipe);
+}
+
+async function handleImageUpload() {
+    hideImagesFeedback();
+
+    if (!state.currentRecipeId) {
+        showImagesFeedback(
+            'Guarda la receta antes de subir imágenes.',
+            'error'
+        );
+        return;
+    }
+
+    const file = elements.recipeImageFile.files[0];
+
+    if (!file) {
+        showImagesFeedback('Selecciona una imagen.', 'error');
+        elements.recipeImageFile.focus();
+        return;
+    }
+
+    setButtonLoading(
+        elements.uploadRecipeImage,
+        true,
+        'Subiendo…'
+    );
+
+    try {
+        await uploadAdminRecipeImage(state.currentRecipeId, file);
+        await reloadCurrentRecipeImages();
+        showImagesFeedback('Imagen subida correctamente.');
+        elements.recipeImageFile.value = '';
+    } catch (error) {
+        if (!handleApiError(error, 'No se pudo subir la imagen.')) {
+            showImagesFeedback(
+                error instanceof AdminApiError
+                    ? error.message
+                    : 'No se pudo subir la imagen.',
+                'error'
+            );
+        }
+    } finally {
+        setButtonLoading(elements.uploadRecipeImage, false);
+    }
+}
+
+async function saveImageMetadata(card, button) {
+    const imageId = Number(card.dataset.imageId);
+    const altInput = card.querySelector('[data-role="image-alt"]');
+    const primaryInput = card.querySelector('[data-role="image-primary"]');
+
+    setButtonLoading(button, true, 'Guardando…');
+    hideImagesFeedback();
+
+    try {
+        await updateAdminRecipeImage(
+            state.currentRecipeId,
+            imageId,
+            {
+                altText: altInput.value.trim() || null,
+                primaryImage: primaryInput.checked
+                    ? true
+                    : null
+            }
+        );
+
+        await reloadCurrentRecipeImages();
+        showImagesFeedback('Imagen actualizada correctamente.');
+    } catch (error) {
+        if (!handleApiError(error, 'No se pudo actualizar la imagen.')) {
+            showImagesFeedback(
+                error instanceof AdminApiError
+                    ? error.message
+                    : 'No se pudo actualizar la imagen.',
+                'error'
+            );
+        }
+    } finally {
+        setButtonLoading(button, false);
+    }
+}
+
+function requestImageDeleteConfirmation(imageId) {
+    state.pendingAction = {
+        action: 'delete-image',
+        id: state.currentRecipeId,
+        imageId
+    };
+
+    resetViews();
+    elements.confirmationTitle.textContent = 'Eliminar imagen';
+    elements.confirmationMessage.textContent =
+        'La imagen y su archivo físico se eliminarán de forma permanente.';
+    elements.confirmAction.textContent = 'Eliminar';
+    elements.confirmAction.dataset.defaultText = 'Eliminar';
+    show(elements.actionConfirmation);
+    elements.confirmAction.focus();
+}
+
 function requestLifecycleConfirmation(action, id) {
     const config = {
         publish: {
@@ -592,10 +829,18 @@ async function executePendingAction() {
         return;
     }
 
-    const { action, id } = state.pendingAction;
+    const { action, id, imageId } = state.pendingAction;
     setButtonLoading(elements.confirmAction, true);
 
     try {
+        if (action === 'delete-image') {
+            await deleteAdminRecipeImage(id, imageId);
+            state.pendingAction = null;
+            await openEditEditor(id);
+            showImagesFeedback('Imagen eliminada correctamente.');
+            return;
+        }
+
         if (action === 'publish') {
             await publishAdminRecipe(id);
             showGlobalMessage('Receta publicada correctamente.');
@@ -701,8 +946,17 @@ async function handleRecipeSubmit(event) {
                 : 'Borrador creado correctamente.'
         );
 
-        showRecipesView();
-        await loadRecipes();
+        if (isEditing) {
+            showRecipesView();
+            await loadRecipes();
+        } else {
+            populateEditor(recipe);
+            showEditorView();
+            showImagesFeedback(
+                'Borrador creado. Ya puedes subir imágenes.'
+            );
+            elements.recipeImageFile.focus();
+        }
     } catch (error) {
         if (error instanceof AdminApiError && error.isAuthenticationError) {
             showLoggedOutUi('Tu sesión expiró. Inicia sesión nuevamente.');
@@ -807,6 +1061,31 @@ elements.addStep.addEventListener('click', () => {
 
 elements.ingredientsList.addEventListener('click', handleOrderedEditorClick);
 elements.stepsList.addEventListener('click', handleOrderedEditorClick);
+
+elements.uploadRecipeImage.addEventListener('click', handleImageUpload);
+
+elements.recipeImagesList.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) {
+        return;
+    }
+
+    const card = button.closest('.recipe-image-card');
+    if (!card) {
+        return;
+    }
+
+    if (button.dataset.action === 'save-image') {
+        await saveImageMetadata(card, button);
+        return;
+    }
+
+    if (button.dataset.action === 'delete-image') {
+        requestImageDeleteConfirmation(
+            Number(button.dataset.id)
+        );
+    }
+});
 
 elements.confirmAction.addEventListener('click', executePendingAction);
 

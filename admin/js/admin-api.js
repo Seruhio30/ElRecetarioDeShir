@@ -204,3 +204,77 @@ export async function restoreAdminRecipe(id) {
         csrf: true
     });
 }
+
+async function multipartRequest(path, formData) {
+    if (!csrfToken) {
+        await refreshCsrfToken();
+    }
+
+    let response;
+
+    try {
+        response = await fetch(buildUrl(path), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                [csrfHeaderName]: csrfToken
+            },
+            credentials: 'include',
+            body: formData
+        });
+    } catch (error) {
+        throw new AdminApiError(
+            'NETWORK_ERROR',
+            'No se pudo conectar con el servidor.',
+            0,
+            error
+        );
+    }
+
+    const payload = await parseResponse(response);
+
+    if (!response.ok) {
+        throw new AdminApiError(
+            payload?.code || 'REQUEST_FAILED',
+            payload?.message || 'No se pudo completar la solicitud.',
+            response.status
+        );
+    }
+
+    return payload;
+}
+
+export async function uploadAdminRecipeImage(recipeId, file) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    return multipartRequest(
+        `/api/admin/recipes/${recipeId}/images`,
+        formData
+    );
+}
+
+export async function updateAdminRecipeImage(recipeId, imageId, metadata) {
+    return request(
+        `/api/admin/recipes/${recipeId}/images/${imageId}`,
+        {
+            method: 'PATCH',
+            csrf: true,
+            body: metadata
+        }
+    );
+}
+
+export async function deleteAdminRecipeImage(recipeId, imageId) {
+    return request(
+        `/api/admin/recipes/${recipeId}/images/${imageId}`,
+        {
+            method: 'DELETE',
+            csrf: true
+        }
+    );
+}
+
+export function buildAdminMediaUrl(path) {
+    return new URL(`${API_CONFIG.baseUrl}${path}`).toString();
+}
