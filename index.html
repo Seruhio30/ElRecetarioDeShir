@@ -58,26 +58,33 @@
             <div class="filters">
                 <select id="category-filter">
                     <option value="">Todas las categorias</option>
-                    <option value="national">Nacional</option>
-                    <option value="international">Internacional</option>
-                    <option value="drink">Bebidas</option>
+                    <option value="NATIONAL">Nacional</option>
+                    <option value="INTERNATIONAL">Internacional</option>
                 </select>
 
                 <select id="country-filter">
                     <option value="">Todos los países</option>
-                    <option value="Costa Rica">Costa Rica</option>
-                    <option value="España">España</option>
-                    <option value="Francia">Francia</option>
-                    <option value="Perú">Perú</option>
-                    <option value="México">México</option>
-                    <option value="Japón">Japón</option>
+                    <option value="CR">Costa Rica</option>
+                    <option value="ES">España</option>
+                    <option value="FR">Francia</option>
+                    <option value="PE">Perú</option>
+                    <option value="MX">México</option>
+                    <option value="JP">Japón</option>
                 </select>
 
                 <input type="text" id="search" placeholder="Buscar receta...">
             </div>
 
+            <p id="recipes-state" class="recipes-state" aria-live="polite" hidden></p>
+
             <!-- Contenedor de cards -->
             <div id="results"></div>
+
+            <div class="recipes-actions">
+                <button type="button" id="load-more-recipes" hidden disabled>
+                    Ver más recetas
+                </button>
+            </div>
 
             <!-- Div para detalle -->
             <div id="recipe-detail" class="hidden"></div>
