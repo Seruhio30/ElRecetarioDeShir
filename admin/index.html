@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | El Recetario de Shir</title>
+    <link rel="stylesheet" href="./css/admin.css">
+</head>
+<body>
+    <div class="admin-shell">
+        <header class="admin-header">
+            <div>
+                <p class="admin-eyebrow">El Recetario de Shir</p>
+                <h1>Administración</h1>
+            </div>
+
+            <div id="session-actions" class="session-actions" hidden>
+                <span id="session-user" class="session-user"></span>
+                <button id="logout-button" class="button button-secondary" type="button">
+                    Cerrar sesión
+                </button>
+            </div>
+        </header>
+
+        <main class="admin-main">
+            <div
+                id="global-message"
+                class="message"
+                role="status"
+                aria-live="polite"
+                hidden>
+            </div>
+
+            <section
+                id="initial-loading"
+                class="panel centered-state"
+                aria-live="polite">
+                <p>Comprobando sesión…</p>
+            </section>
+
+            <section id="login-view" class="auth-view" hidden>
+                <div class="panel auth-panel">
+                    <h2>Iniciar sesión</h2>
+                    <p class="muted">
+                        Accede al administrador para gestionar las recetas.
+                    </p>
+
+                    <form id="login-form" class="stack-form">
+                        <div class="field">
+                            <label for="login-username">Usuario</label>
+                            <input
+                                id="login-username"
+                                name="username"
+                                type="text"
+                                autocomplete="username"
+                                maxlength="120"
+                                required>
+                        </div>
+
+                        <div class="field">
+                            <label for="login-password">Contraseña</label>
+                            <input
+                                id="login-password"
+                                name="password"
+                                type="password"
+                                autocomplete="current-password"
+                                maxlength="200"
+                                required>
+                        </div>
+
+                        <p
+                            id="login-error"
+                            class="field-error"
+                            role="alert"
+                            hidden>
+                        </p>
+
+                        <button
+                            id="login-submit"
+                            class="button button-primary"
+                            type="submit">
+                            Iniciar sesión
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="admin-view" hidden>
+                <nav class="admin-nav" aria-label="Administración de recetas">
+                    <button
+                        id="nav-recipes"
+                        class="nav-button is-active"
+                        type="button">
+                        Recetas
+                    </button>
+
+                    <button
+                        id="nav-create"
+                        class="nav-button"
+                        type="button">
+                        Nueva receta
+                    </button>
+                </nav>
+
+                <section id="recipes-view">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Recetas</h2>
+                            <p class="muted">
+                                Gestiona borradores y recetas publicadas o archivadas.
+                            </p>
+                        </div>
+
+                        <button
+                            id="create-recipe-button"
+                            class="button button-primary"
+                            type="button">
+                            Crear receta
+                        </button>
+                    </div>
+
+                    <form id="recipe-filters" class="filters">
+                        <div class="field">
+                            <label for="recipe-search">Buscar</label>
+                            <input
+                                id="recipe-search"
+                                name="q"
+                                type="search"
+                                placeholder="Nombre de receta">
+                        </div>
+
+                        <div class="field">
+                            <label for="recipe-status-filter">Estado</label>
+                            <select id="recipe-status-filter" name="status">
+                                <option value="">Todos</option>
+                                <option value="DRAFT">Borrador</option>
+                                <option value="PUBLISHED">Publicada</option>
+                                <option value="ARCHIVED">Archivada</option>
+                            </select>
+                        </div>
+
+                        <button class="button button-secondary" type="submit">
+                            Aplicar
+                        </button>
+                    </form>
+
+                    <div
+                        id="recipes-loading"
+                        class="panel centered-state"
+                        hidden>
+                        <p>Cargando recetas…</p>
+                    </div>
+
+                    <div
+                        id="recipes-empty"
+                        class="panel centered-state"
+                        hidden>
+                        <p>No hay recetas para mostrar.</p>
+                    </div>
+
+                    <div id="recipes-table-wrapper" class="table-wrapper" hidden>
+                        <table class="recipes-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Nombre</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Categoría</th>
+                                    <th scope="col">País</th>
+                                    <th scope="col">Tipo</th>
+                                    <th scope="col">Dificultad</th>
+                                    <th scope="col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recipes-table-body"></tbody>
+                        </table>
+                    </div>
+
+                    <div
+                        id="recipes-pagination"
+                        class="pagination"
+                        aria-label="Paginación"
+                        hidden>
+                        <button
+                            id="previous-page"
+                            class="button button-secondary"
+                            type="button">
+                            Anterior
+                        </button>
+
+                        <span id="page-information"></span>
+
+                        <button
+                            id="next-page"
+                            class="button button-secondary"
+                            type="button">
+                            Siguiente
+                        </button>
+                    </div>
+                </section>
+
+                <section id="editor-view" hidden>
+                    <div class="section-heading">
+                        <div>
+                            <p id="editor-mode-label" class="admin-eyebrow"></p>
+                            <h2 id="editor-title">Nueva receta</h2>
+                            <p id="editor-slug" class="muted" hidden></p>
+                        </div>
+
+                        <button
+                            id="back-to-recipes"
+                            class="button button-secondary"
+                            type="button">
+                            Volver al listado
+                        </button>
+                    </div>
+
+                    <form id="recipe-form" class="recipe-form">
+                        <div class="panel form-section">
+                            <h3>Información básica</h3>
+
+                            <div class="form-grid">
+                                <div class="field field-wide">
+                                    <label for="recipe-name">Nombre</label>
+                                    <input
+                                        id="recipe-name"
+                                        name="name"
+                                        type="text"
+                                        maxlength="200"
+                                        required>
+                                </div>
+
+                                <div class="field">
+                                    <label for="recipe-cuisine">Cocina</label>
+                                    <input
+                                        id="recipe-cuisine"
+                                        name="cuisine"
+                                        type="text"
+                                        maxlength="120">
+                                </div>
+
+                                <div class="field">
+                                    <label for="recipe-country">País</label>
+                                    <input
+                                        id="recipe-country"
+                                        name="countryCode"
+                                        type="text"
+                                        maxlength="2"
+                                        pattern="[A-Za-z]{2}"
+                                        placeholder="CR"
+                                        required>
+                                </div>
+
+                                <div class="field">
+                                    <label for="recipe-category">Categoría</label>
+                                    <select id="recipe-category" name="category" required>
+                                        <option value="NATIONAL">Nacional</option>
+                                        <option value="INTERNATIONAL">Internacional</option>
+                                    </select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="recipe-type">Tipo</label>
+                                    <select id="recipe-type" name="type" required>
+                                        <option value="MAIN_COURSE">Plato principal</option>
+                                        <option value="SIDE_DISH">Acompañamiento</option>
+                                        <option value="SAUCE">Salsa</option>
+                                        <option value="BASE">Base</option>
+                                        <option value="DESSERT">Postre</option>
+                                        <option value="DRINK">Bebida</option>
+                                    </select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="recipe-difficulty">Dificultad</label>
+                                    <select
+                                        id="recipe-difficulty"
+                                        name="difficulty"
+                                        required>
+                                        <option value="EASY">Fácil</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="HARD">Difícil</option>
+                                    </select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="recipe-time">Tiempo (minutos)</label>
+                                    <input
+                                        id="recipe-time"
+                                        name="time"
+                                        type="number"
+                                        min="0"
+                                        step="1">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel form-section">
+                            <div class="collection-heading">
+                                <div>
+                                    <h3>Ingredientes</h3>
+                                    <p class="muted">El orden se guarda automáticamente.</p>
+                                </div>
+
+                                <button
+                                    id="add-ingredient"
+                                    class="button button-secondary"
+                                    type="button">
+                                    Añadir ingrediente
+                                </button>
+                            </div>
+
+                            <div
+                                id="ingredients-list"
+                                class="ordered-editor"
+                                aria-live="polite">
+                            </div>
+                        </div>
+
+                        <div class="panel form-section">
+                            <div class="collection-heading">
+                                <div>
+                                    <h3>Pasos</h3>
+                                    <p class="muted">El orden se guarda automáticamente.</p>
+                                </div>
+
+                                <button
+                                    id="add-step"
+                                    class="button button-secondary"
+                                    type="button">
+                                    Añadir paso
+                                </button>
+                            </div>
+
+                            <div
+                                id="steps-list"
+                                class="ordered-editor"
+                                aria-live="polite">
+                            </div>
+                        </div>
+
+                        <p
+                            id="recipe-form-error"
+                            class="field-error"
+                            role="alert"
+                            hidden>
+                        </p>
+
+                        <div class="form-actions">
+                            <button
+                                id="save-recipe"
+                                class="button button-primary"
+                                type="submit">
+                                Guardar borrador
+                            </button>
+
+                            <button
+                                id="cancel-editor"
+                                class="button button-secondary"
+                                type="button">
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <section
+                    id="action-confirmation"
+                    class="panel confirmation-panel"
+                    hidden
+                    aria-live="polite">
+                    <h2 id="confirmation-title">Confirmar acción</h2>
+                    <p id="confirmation-message"></p>
+
+                    <div class="confirmation-actions">
+                        <button
+                            id="confirm-action"
+                            class="button button-danger"
+                            type="button">
+                            Confirmar
+                        </button>
+
+                        <button
+                            id="cancel-action"
+                            class="button button-secondary"
+                            type="button">
+                            Cancelar
+                        </button>
+                    </div>
+                </section>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="./js/admin.js"></script>
+</body>
+</html>

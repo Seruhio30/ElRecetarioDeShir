@@ -1,0 +1,452 @@
+:root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --surface-soft: #f1ede5;
+    --text: #2f2a24;
+    --muted: #6f675e;
+    --border: #d8d1c7;
+    --accent: #7a3f2b;
+    --accent-dark: #5f2f20;
+    --danger: #9f2f2f;
+    --danger-dark: #7d2424;
+    --success: #2f6b43;
+    --shadow: 0 10px 30px rgba(47, 42, 36, 0.08);
+    --radius: 14px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    color-scheme: light;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+    outline-offset: 3px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid rgba(122, 63, 43, 0.35);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.admin-shell {
+    min-height: 100vh;
+}
+
+.admin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.admin-header h1 {
+    margin: 0.2rem 0 0;
+    font-size: clamp(1.45rem, 3vw, 2rem);
+}
+
+.admin-eyebrow {
+    margin: 0;
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.admin-main {
+    width: min(1180px, calc(100% - 2rem));
+    margin: 0 auto;
+    padding: 1.5rem 0 3rem;
+}
+
+.panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.centered-state {
+    padding: 2rem;
+    text-align: center;
+}
+
+.auth-view {
+    display: grid;
+    min-height: calc(100vh - 170px);
+    place-items: center;
+}
+
+.auth-panel {
+    width: min(100%, 440px);
+    padding: 1.5rem;
+}
+
+.auth-panel h2 {
+    margin-top: 0;
+}
+
+.stack-form,
+.recipe-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.field {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.field label {
+    font-weight: 700;
+}
+
+.field input,
+.field select,
+.field textarea {
+    width: 100%;
+    padding: 0.72rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+}
+
+.field textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.65rem 0.95rem;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.button-primary {
+    background: var(--accent);
+    color: #fff;
+}
+
+.button-primary:hover:not(:disabled) {
+    background: var(--accent-dark);
+}
+
+.button-secondary {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.button-secondary:hover:not(:disabled) {
+    background: var(--surface-soft);
+}
+
+.button-danger {
+    background: var(--danger);
+    color: #fff;
+}
+
+.button-danger:hover:not(:disabled) {
+    background: var(--danger-dark);
+}
+
+.session-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.session-user {
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.admin-nav {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.nav-button {
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.nav-button.is-active {
+    border-bottom-color: var(--accent);
+    color: var(--text);
+}
+
+.section-heading,
+.collection-heading,
+.form-actions,
+.confirmation-actions,
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.section-heading {
+    margin-bottom: 1rem;
+}
+
+.section-heading h2,
+.collection-heading h3,
+.form-section h3 {
+    margin-top: 0;
+}
+
+.filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(160px, 220px) auto;
+    gap: 1rem;
+    align-items: end;
+    margin-bottom: 1rem;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.recipes-table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+}
+
+.recipes-table th,
+.recipes-table td {
+    padding: 0.9rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.recipes-table th {
+    background: var(--surface-soft);
+    font-size: 0.88rem;
+}
+
+.recipes-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.table-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.status-badge {
+    display: inline-flex;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.pagination {
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.form-section {
+    padding: 1.25rem;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.field-wide {
+    grid-column: 1 / -1;
+}
+
+.ordered-editor {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.ordered-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    padding: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-soft);
+}
+
+.ordered-item textarea,
+.ordered-item input {
+    width: 100%;
+}
+
+.ordered-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 0.4rem;
+}
+
+.message,
+.field-error {
+    margin: 0 0 1rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 9px;
+}
+
+.message {
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.message[data-type="success"] {
+    border-color: rgba(47, 107, 67, 0.35);
+    color: var(--success);
+}
+
+.message[data-type="error"],
+.field-error {
+    border: 1px solid rgba(159, 47, 47, 0.35);
+    background: #fff7f7;
+    color: var(--danger);
+}
+
+.confirmation-panel {
+    max-width: 620px;
+    margin: 1.5rem auto 0;
+    padding: 1.25rem;
+}
+
+@media (max-width: 760px) {
+    .admin-header,
+    .section-heading,
+    .collection-heading,
+    .form-actions,
+    .confirmation-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-header {
+        padding: 1rem;
+    }
+
+    .session-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .admin-main {
+        width: min(100% - 1rem, 1180px);
+        padding-top: 1rem;
+    }
+
+    .admin-nav {
+        overflow-x: auto;
+    }
+
+    .filters,
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .field-wide {
+        grid-column: auto;
+    }
+
+    .ordered-item {
+        grid-template-columns: 1fr;
+    }
+
+    .ordered-actions {
+        justify-content: flex-start;
+    }
+
+    .pagination {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 420px) {
+    .session-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .button {
+        width: 100%;
+    }
+
+    .admin-nav .nav-button {
+        width: auto;
+        white-space: nowrap;
+    }
+
+    .table-actions .button,
+    .ordered-actions .button {
+        width: auto;
+    }
+}
