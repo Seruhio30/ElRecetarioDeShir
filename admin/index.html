@@ -294,6 +294,44 @@
                             </div>
                         </div>
 
+
+                        <div class="panel form-section">
+                            <h3>Rendimiento</h3>
+                            <p class="muted">Cantidad fija o rango de rendimiento de la receta.</p>
+                            <div class="form-grid">
+                                <div class="field">
+                                    <label for="yield-quantity">Cantidad</label>
+                                    <input id="yield-quantity" type="number" min="0" step="0.001">
+                                </div>
+                                <div class="field">
+                                    <label for="yield-unit">Unidad</label>
+                                    <select id="yield-unit">
+                                        <option value="">Sin especificar</option>
+                                        <option value="SERVING">Porciones</option>
+                                        <option value="UNIT">Unidades</option>
+                                        <option value="GRAM">Gramos</option>
+                                        <option value="KILOGRAM">Kilogramos</option>
+                                        <option value="MILLILITER">Mililitros</option>
+                                        <option value="LITER">Litros</option>
+                                        <option value="RECIPE">Recetas</option>
+                                        <option value="OTHER">Otra</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="yield-min">Cantidad mínima</label>
+                                    <input id="yield-min" type="number" min="0" step="0.001">
+                                </div>
+                                <div class="field">
+                                    <label for="yield-max">Cantidad máxima</label>
+                                    <input id="yield-max" type="number" min="0" step="0.001">
+                                </div>
+                                <div class="field field-wide">
+                                    <label for="yield-display">Descripción del rendimiento</label>
+                                    <input id="yield-display" maxlength="160" type="text">
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="panel form-section">
                             <div class="collection-heading">
                                 <div>
@@ -449,6 +487,6 @@
         </main>
     </div>
 
-    <script type="module" src="./js/admin.js"></script>
+    <script type="module" src="./js/admin.js?v=structured-recipes-1"></script>
 </body>
 </html>
