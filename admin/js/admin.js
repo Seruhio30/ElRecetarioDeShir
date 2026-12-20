@@ -78,6 +78,11 @@ const elements = {
     recipeType: document.querySelector('#recipe-type'),
     recipeDifficulty: document.querySelector('#recipe-difficulty'),
     recipeTime: document.querySelector('#recipe-time'),
+    yieldQuantity: document.querySelector('#yield-quantity'),
+    yieldMin: document.querySelector('#yield-min'),
+    yieldMax: document.querySelector('#yield-max'),
+    yieldUnit: document.querySelector('#yield-unit'),
+    yieldDisplay: document.querySelector('#yield-display'),
 
     ingredientsList: document.querySelector('#ingredients-list'),
     stepsList: document.querySelector('#steps-list'),
@@ -394,8 +399,106 @@ function createOrderedItem(kind, value = '') {
     return item;
 }
 
-function addIngredient(value = '') {
-    elements.ingredientsList.append(createOrderedItem('ingredient', value));
+const ingredientUnits = {
+    GRAM: 'g', KILOGRAM: 'kg', MILLILITER: 'ml',
+    LITER: 'l', UNIT: 'unidades', CUP: 'tazas',
+    TABLESPOON: 'cucharadas', TEASPOON: 'cucharaditas',
+    PACKAGE: 'paquetes', PORTION: 'porciones',
+    RECIPE: 'recetas', BRANCH: 'ramas', STALK: 'tallos',
+    OTHER: 'otra'
+};
+
+let ingredientFieldSequence = 0;
+
+function ingredientField(labelText, role, value, type, maxLength) {
+    const field = document.createElement('div');
+    field.className = 'field';
+    const label = document.createElement('label');
+    const input = document.createElement(type === 'select' ? 'select' : 'input');
+
+    input.id = `ingredient-field-${++ingredientFieldSequence}`;
+    input.dataset.role = role;
+    label.htmlFor = input.id;
+    label.textContent = labelText;
+
+    if (type === 'select') {
+        input.append(new Option('Sin especificar', ''));
+        Object.entries(ingredientUnits).forEach(([key, text]) => {
+            input.append(new Option(text, key));
+        });
+    } else {
+        input.type = type;
+        if (type === 'number') {
+            input.min = '0';
+            input.step = '0.001';
+            input.max = '999999999.999';
+        } else if (maxLength) {
+            input.maxLength = maxLength;
+        }
+    }
+
+    input.value = value ?? '';
+    field.append(label, input);
+    return field;
+}
+
+function addIngredient(ingredient = {}) {
+    const item = createOrderedItem(
+        'ingredient', ingredient.displayText ?? ingredient.text ?? ''
+    );
+
+    const oldField = item.querySelector('.field');
+    oldField.classList.add('field-wide');
+    oldField.querySelector('label').textContent = 'Texto visible del ingrediente';
+
+    const grid = document.createElement('div');
+    grid.className = 'form-grid';
+
+    oldField.replaceWith(grid);
+
+    const nameField = ingredientField(
+        'Nombre', 'ingredient-name', ingredient.ingredientName, 'text', 300
+    );
+    nameField.classList.add('field-wide');
+
+    const notesField = ingredientField(
+        'Observaciones', 'ingredient-notes', ingredient.notes, 'text', 500
+    );
+    notesField.classList.add('field-wide');
+
+    grid.append(
+        nameField,
+        ingredientField('Cantidad', 'ingredient-quantity', ingredient.quantity, 'number'),
+        ingredientField('Cantidad máxima', 'ingredient-max', ingredient.quantityMax, 'number'),
+        ingredientField('Unidad', 'ingredient-unit', ingredient.unit, 'select'),
+        notesField,
+        oldField
+    );
+
+    const generate = document.createElement('button');
+    generate.type = 'button';
+    generate.className = 'button button-secondary';
+    generate.textContent = 'Generar texto visible';
+
+    generate.addEventListener('click', () => {
+        const value = (role) =>
+            item.querySelector(`[data-role="${role}"]`).value.trim();
+        const quantity = value('ingredient-quantity');
+        const maximum = value('ingredient-max');
+        const amount = maximum && quantity ? `${quantity}-${maximum}` : quantity;
+        const parts = [
+            amount,
+            ingredientUnits[value('ingredient-unit')],
+            value('ingredient-name'),
+            value('ingredient-notes')
+        ].filter(Boolean);
+        if (parts.length) {
+            item.querySelector('[data-role="ingredient-text"]').value = parts.join(' ');
+        }
+    });
+
+    oldField.append(generate);
+    elements.ingredientsList.append(item);
 }
 
 function addStep(value = '') {
@@ -441,13 +544,18 @@ function populateEditor(recipe) {
     elements.recipeType.value = recipe.type;
     elements.recipeDifficulty.value = recipe.difficulty;
     elements.recipeTime.value = recipe.time ?? '';
+    elements.yieldQuantity.value = recipe.yieldQuantity ?? '';
+    elements.yieldMin.value = recipe.yieldMin ?? '';
+    elements.yieldMax.value = recipe.yieldMax ?? '';
+    elements.yieldUnit.value = recipe.yieldUnit ?? '';
+    elements.yieldDisplay.value = recipe.yieldDisplay ?? '';
 
     elements.ingredientsList.replaceChildren();
     elements.stepsList.replaceChildren();
 
     [...recipe.ingredients]
         .sort((a, b) => a.position - b.position)
-        .forEach((ingredient) => addIngredient(ingredient.text));
+        .forEach((ingredient) => addIngredient(ingredient));
 
     [...recipe.steps]
         .sort((a, b) => a.position - b.position)
@@ -596,6 +704,29 @@ function collectOrderedValues(container, selector, fieldName) {
     });
 }
 
+function optionalNumber(value) {
+    return value.trim() === '' ? null : Number(value);
+}
+
+function collectIngredients() {
+    return [...elements.ingredientsList.querySelectorAll('.ordered-item')]
+        .map((item, position) => {
+            const value = (role) =>
+                item.querySelector(`[data-role="${role}"]`).value.trim();
+            const displayText = value('ingredient-text');
+            return {
+                position,
+                text: displayText,
+                displayText,
+                ingredientName: value('ingredient-name') || null,
+                quantity: optionalNumber(value('ingredient-quantity')),
+                quantityMax: optionalNumber(value('ingredient-max')),
+                unit: value('ingredient-unit') || null,
+                notes: value('ingredient-notes') || null
+            };
+        });
+}
+
 function buildRecipePayload() {
     const timeValue = elements.recipeTime.value.trim();
 
@@ -607,11 +738,12 @@ function buildRecipePayload() {
         type: elements.recipeType.value,
         difficulty: elements.recipeDifficulty.value,
         time: timeValue === '' ? null : Number(timeValue),
-        ingredients: collectOrderedValues(
-            elements.ingredientsList,
-            '[data-role="ingredient-text"]',
-            'text'
-        ),
+        yieldQuantity: optionalNumber(elements.yieldQuantity.value),
+        yieldMin: optionalNumber(elements.yieldMin.value),
+        yieldMax: optionalNumber(elements.yieldMax.value),
+        yieldUnit: elements.yieldUnit.value || null,
+        yieldDisplay: elements.yieldDisplay.value.trim() || null,
+        ingredients: collectIngredients(),
         steps: collectOrderedValues(
             elements.stepsList,
             '[data-role="step-instruction"]',
