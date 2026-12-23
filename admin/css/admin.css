@@ -555,3 +555,18 @@ textarea:focus-visible {
 .shopping-review-row {
     background: #fff8e8;
 }
+
+.shopping-view-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
+#shopping-consolidated-wrapper .recipes-table {
+    min-width: 480px;
+}
+
+#shopping-consolidated-wrapper td:nth-child(2) {
+    font-weight: 700;
+}
