@@ -278,3 +278,12 @@ export async function deleteAdminRecipeImage(recipeId, imageId) {
 export function buildAdminMediaUrl(path) {
     return new URL(`${API_CONFIG.baseUrl}${path}`).toString();
 }
+
+export async function getRecipeShoppingList(id, people, baseServings = null) {
+    return request(`/api/admin/recipes/${id}/shopping-list`, {
+        params: {
+            people,
+            baseServings
+        }
+    });
+}

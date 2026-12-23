@@ -13,8 +13,9 @@ import {
     uploadAdminRecipeImage,
     updateAdminRecipeImage,
     deleteAdminRecipeImage,
-    buildAdminMediaUrl
-} from './admin-api.js';
+    buildAdminMediaUrl,
+    getRecipeShoppingList
+} from './admin-api.js?v=shopping-list-1';
 
 const state = {
     session: null,
@@ -47,6 +48,21 @@ const elements = {
 
     recipesView: document.querySelector('#recipes-view'),
     editorView: document.querySelector('#editor-view'),
+    shoppingView: document.querySelector('#shopping-view'),
+    shoppingForm: document.querySelector('#shopping-form'),
+    shoppingBack: document.querySelector('#shopping-back'),
+    shoppingName: document.querySelector('#shopping-recipe-name'),
+    shoppingYield: document.querySelector('#shopping-yield'),
+    shoppingYieldWarning: document.querySelector('#shopping-yield-warning'),
+    shoppingEditYield: document.querySelector('#shopping-edit-yield'),
+    shoppingPeople: document.querySelector('#shopping-people'),
+    shoppingBase: document.querySelector('#shopping-base'),
+    shoppingBaseField: document.querySelector('#shopping-base-field'),
+    shoppingCalculate: document.querySelector('#shopping-calculate'),
+    shoppingMessage: document.querySelector('#shopping-message'),
+    shoppingResults: document.querySelector('#shopping-results'),
+    shoppingSummary: document.querySelector('#shopping-summary'),
+    shoppingTableBody: document.querySelector('#shopping-table-body'),
     actionConfirmation: document.querySelector('#action-confirmation'),
 
     createRecipeButton: document.querySelector('#create-recipe-button'),
@@ -180,6 +196,7 @@ function hideRecipeFormError() {
 }
 
 function resetViews() {
+    resetShopping();
     hide(elements.recipesView);
     hide(elements.editorView);
     hide(elements.actionConfirmation);
@@ -209,6 +226,7 @@ function showAuthenticatedUi(session) {
 }
 
 function showLoggedOutUi(message = '') {
+    resetShopping();
     state.session = null;
     state.currentRecipeId = null;
     state.currentRecipeStatus = null;
@@ -277,6 +295,10 @@ function renderRecipeActions(recipe) {
         container.append(
             createActionButton('Restaurar', 'restore', recipe.id, 'button-primary')
         );
+    }
+
+    if (recipe.status !== 'ARCHIVED') {
+        container.append(createActionButton('Compras', 'shopping', recipe.id));
     }
 
     return container;
@@ -1178,6 +1200,11 @@ elements.recipesTableBody.addEventListener('click', async (event) => {
         return;
     }
 
+    if (action === 'shopping') {
+        await openShopping(id);
+        return;
+    }
+
     requestLifecycleConfirmation(action, id);
 });
 
@@ -1226,5 +1253,262 @@ elements.cancelAction.addEventListener('click', async () => {
     showRecipesView();
     await loadRecipes();
 });
+
+
+let shoppingRecipeId = null;
+let shoppingRequest = 0;
+
+const shoppingWarnings = {
+    INGREDIENT_NAME_REQUIRED: 'Falta el nombre del ingrediente.',
+    QUANTITY_REVIEW_REQUIRED: 'Revisar la cantidad.',
+    INVALID_QUANTITY_RANGE: 'Rango de cantidades inválido.',
+    UNIT_REVIEW_REQUIRED: 'Revisar la unidad de medida.',
+    SUBRECIPE_REVIEW_REQUIRED: 'Requiere revisar la subreceta.',
+    CALCULATION_PRECISION_REVIEW_REQUIRED: 'Cantidad demasiado pequeña para calcular con precisión.'
+};
+
+function shoppingNumber(value) {
+    return Number(value).toLocaleString('es-CR', {
+        maximumFractionDigits: 9
+    });
+}
+
+function shoppingQuantity(min, max, unit) {
+    if (min == null) return 'Por revisar';
+
+    const quantity = max != null && Number(max) !== Number(min)
+        ? `${shoppingNumber(min)} – ${shoppingNumber(max)}`
+        : shoppingNumber(min);
+
+    return `${quantity} ${ingredientUnits[unit] || unit || ''}`.trim();
+}
+
+function resetShopping() {
+    shoppingRequest += 1;
+    shoppingRecipeId = null;
+    hide(elements.shoppingView);
+    hide(elements.shoppingResults);
+    hide(elements.shoppingMessage);
+    hide(elements.shoppingBaseField);
+    elements.shoppingForm.reset();
+    elements.shoppingBase.required = false;
+    elements.shoppingBase.readOnly = false;
+    hide(elements.shoppingYieldWarning);
+    elements.shoppingBase.disabled = false;
+    elements.shoppingPeople.disabled = false;
+    elements.shoppingTableBody.replaceChildren();
+    setButtonLoading(elements.shoppingCalculate, false);
+}
+
+function showShoppingMessage(message, type = 'success') {
+    elements.shoppingMessage.textContent = message;
+    elements.shoppingMessage.dataset.type = type;
+    show(elements.shoppingMessage);
+}
+
+async function openShopping(id) {
+    hideGlobalMessage();
+    resetViews();
+
+    shoppingRecipeId = id;
+    const request = ++shoppingRequest;
+
+    show(elements.shoppingView);
+    elements.navRecipes.classList.add('is-active');
+    elements.shoppingName.textContent = 'Cargando receta…';
+    elements.shoppingYield.textContent = '';
+    hide(elements.shoppingForm);
+
+    try {
+        const recipe = await getAdminRecipe(id);
+        if (request !== shoppingRequest) return;
+
+        elements.shoppingName.textContent = recipe.name;
+        elements.shoppingYield.textContent = recipe.yieldDisplay
+            ? `Rendimiento original: ${recipe.yieldDisplay}`
+            : 'Rendimiento original: confirmar si es necesario.';
+
+        const knownServings =
+            recipe.yieldUnit === 'SERVING' &&
+            Number(recipe.yieldQuantity) > 0 &&
+            recipe.yieldMin == null &&
+            recipe.yieldMax == null;
+
+        show(elements.shoppingBaseField);
+
+        if (knownServings) {
+            elements.shoppingBase.value = recipe.yieldQuantity;
+            elements.shoppingBase.readOnly = true;
+            elements.shoppingBase.required = false;
+            hide(elements.shoppingYieldWarning);
+
+            elements.shoppingYield.textContent =
+                `Rendimiento registrado: ${shoppingNumber(recipe.yieldQuantity)} porciones.`;
+        } else {
+            elements.shoppingBase.value = '';
+            elements.shoppingBase.readOnly = false;
+            elements.shoppingBase.required = true;
+            show(elements.shoppingYieldWarning);
+        }
+
+        elements.shoppingPeople.value = '';
+        show(elements.shoppingForm);
+        elements.shoppingPeople.focus();
+    } catch (error) {
+        if (request !== shoppingRequest) return;
+
+        if (!handleApiError(error, 'No se pudo cargar la receta.')) {
+            showRecipesView();
+        }
+    }
+}
+
+function renderShoppingPlan(plan) {
+    elements.shoppingTableBody.replaceChildren();
+
+    if (plan.status === 'BASE_SERVINGS_REQUIRED') {
+        hide(elements.shoppingResults);
+        show(elements.shoppingBaseField);
+        show(elements.shoppingYieldWarning);
+        elements.shoppingBase.readOnly = false;
+        elements.shoppingBase.value = '';
+        elements.shoppingBase.required = true;
+        showShoppingMessage(
+            'Indica para cuántas personas rinde la receta original.',
+            'warning'
+        );
+        return;
+    }
+
+    elements.shoppingSummary.textContent =
+        `${shoppingNumber(plan.baseServings)} porciones originales → ` +
+        `${shoppingNumber(plan.people)} personas. ` +
+        `Factor: ${shoppingNumber(plan.scaleFactor)}.`;
+
+    for (const ingredient of plan.ingredients) {
+        const row = document.createElement('tr');
+        const warnings = ingredient.warnings || [];
+
+        const notes = [
+            ingredient.notes,
+            ...warnings.map(code =>
+                shoppingWarnings[code] || 'Requiere revisión.')
+        ].filter(Boolean).join(' ');
+
+        const values = [
+            ingredient.name || ingredient.displayText || 'Sin nombre',
+            ingredient.originalQuantity == null
+                ? ingredient.displayText || 'Por revisar'
+                : shoppingQuantity(
+                    ingredient.originalQuantity,
+                    ingredient.originalQuantityMax,
+                    ingredient.originalUnit
+                ),
+            warnings.length
+                ? 'Por revisar'
+                : shoppingQuantity(
+                    ingredient.requiredQuantity,
+                    ingredient.requiredQuantityMax,
+                    ingredient.requiredUnit
+                ),
+            notes || '—'
+        ];
+
+        for (const value of values) {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.append(cell);
+        }
+
+        if (warnings.length) {
+            row.classList.add('shopping-review-row');
+        }
+
+        elements.shoppingTableBody.append(row);
+    }
+
+    show(elements.shoppingResults);
+
+    if (plan.status === 'INGREDIENT_REVIEW_REQUIRED') {
+        showShoppingMessage(
+            'La lista está incompleta. Revisa los ingredientes señalados antes de comprar.',
+            'warning'
+        );
+    } else {
+        showShoppingMessage('Cantidades calculadas correctamente.');
+    }
+}
+
+async function handleShoppingSubmit(event) {
+    event.preventDefault();
+
+    if (!shoppingRecipeId || !elements.shoppingForm.reportValidity()) {
+        return;
+    }
+
+    const request = ++shoppingRequest;
+    const id = shoppingRecipeId;
+    const people = elements.shoppingPeople.value;
+    const base = elements.shoppingBaseField.hidden ||
+        elements.shoppingBase.readOnly
+        ? null
+        : elements.shoppingBase.value;
+
+    hide(elements.shoppingResults);
+    hide(elements.shoppingMessage);
+
+    elements.shoppingPeople.disabled = true;
+    elements.shoppingBase.disabled = true;
+    setButtonLoading(elements.shoppingCalculate, true, 'Calculando…');
+
+    try {
+        const plan = await getRecipeShoppingList(id, people, base);
+        if (request !== shoppingRequest) return;
+
+        renderShoppingPlan(plan);
+    } catch (error) {
+        if (request !== shoppingRequest) return;
+
+        if (error instanceof AdminApiError && error.isAuthenticationError) {
+            showLoggedOutUi('Tu sesión expiró. Inicia sesión nuevamente.');
+        } else {
+            showShoppingMessage(
+                'No se pudo calcular la lista. Revisa los datos e inténtalo nuevamente.',
+                'error'
+            );
+        }
+    } finally {
+        if (request === shoppingRequest) {
+            elements.shoppingPeople.disabled = false;
+            elements.shoppingBase.disabled = false;
+            setButtonLoading(elements.shoppingCalculate, false);
+
+            if (elements.shoppingBase.required && !elements.shoppingBase.value) {
+                elements.shoppingBase.focus();
+            }
+        }
+    }
+}
+
+elements.shoppingEditYield.addEventListener('click', async () => {
+    if (shoppingRecipeId) {
+        await openEditEditor(shoppingRecipeId);
+        elements.yieldQuantity.focus();
+    }
+});
+
+elements.shoppingForm.addEventListener('submit', handleShoppingSubmit);
+
+elements.shoppingBack.addEventListener('click', async () => {
+    showRecipesView();
+    await loadRecipes();
+});
+
+for (const input of [elements.shoppingPeople, elements.shoppingBase]) {
+    input.addEventListener('input', () => {
+        hide(elements.shoppingResults);
+        hide(elements.shoppingMessage);
+    });
+}
 
 initialize();
