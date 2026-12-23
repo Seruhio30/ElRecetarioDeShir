@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | El Recetario de Shir</title>
-    <link rel="stylesheet" href="./css/admin.css?v=shopping-list-1">
+    <link rel="stylesheet" href="./css/admin.css?v=shopping-consolidation-1">
 </head>
 <body>
     <div class="admin-shell">
@@ -259,8 +259,43 @@
                     <div id="shopping-results" class="panel form-section" hidden>
                         <h3>Ingredientes necesarios</h3>
                         <p id="shopping-summary" class="muted"></p>
+                        <div class="shopping-view-switch"
+                             aria-label="Vista de la lista de compras">
+                            <button id="shopping-consolidated-tab"
+                                    class="button button-primary"
+                                    type="button" aria-pressed="true">
+                                Lista consolidada
+                            </button>
+                            <button id="shopping-detail-tab"
+                                    class="button button-secondary"
+                                    type="button" aria-pressed="false">
+                                Detalle de receta
+                            </button>
+                        </div>
 
-                        <div class="table-wrapper">
+                        <p id="shopping-consolidation-unavailable"
+                           class="muted" hidden>
+                            El servidor no proporcionó la lista consolidada.
+                            Se muestra el detalle de la receta.
+                        </p>
+
+                        <div id="shopping-consolidated-wrapper"
+                             class="table-wrapper">
+                            <table class="recipes-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Ingrediente</th>
+                                        <th scope="col">Cantidad necesaria</th>
+                                        <th scope="col">Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shopping-consolidated-body"></tbody>
+                            </table>
+                        </div>
+
+
+                        <div id="shopping-detail-wrapper"
+                             class="table-wrapper" hidden>
                             <table class="recipes-table">
                                 <thead>
                                     <tr>
@@ -565,6 +600,6 @@
         </main>
     </div>
 
-    <script type="module" src="./js/admin.js?v=shopping-list-3"></script>
+    <script type="module" src="./js/admin.js?v=shopping-consolidation-1"></script>
 </body>
 </html>

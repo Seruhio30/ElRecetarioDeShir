@@ -63,6 +63,12 @@ const elements = {
     shoppingResults: document.querySelector('#shopping-results'),
     shoppingSummary: document.querySelector('#shopping-summary'),
     shoppingTableBody: document.querySelector('#shopping-table-body'),
+    shoppingConsolidatedTab: document.querySelector('#shopping-consolidated-tab'),
+    shoppingDetailTab: document.querySelector('#shopping-detail-tab'),
+    shoppingConsolidatedWrapper: document.querySelector('#shopping-consolidated-wrapper'),
+    shoppingDetailWrapper: document.querySelector('#shopping-detail-wrapper'),
+    shoppingConsolidatedBody: document.querySelector('#shopping-consolidated-body'),
+    shoppingConsolidationUnavailable: document.querySelector('#shopping-consolidation-unavailable'),
     actionConfirmation: document.querySelector('#action-confirmation'),
 
     createRecipeButton: document.querySelector('#create-recipe-button'),
@@ -1297,6 +1303,7 @@ function resetShopping() {
     elements.shoppingBase.disabled = false;
     elements.shoppingPeople.disabled = false;
     elements.shoppingTableBody.replaceChildren();
+    elements.shoppingConsolidatedBody.replaceChildren();
     setButtonLoading(elements.shoppingCalculate, false);
 }
 
@@ -1363,6 +1370,78 @@ async function openShopping(id) {
     }
 }
 
+
+function selectShoppingView(consolidated) {
+    if (consolidated && elements.shoppingConsolidatedTab.disabled) {
+        return;
+    }
+
+    elements.shoppingConsolidatedWrapper.hidden = !consolidated;
+    elements.shoppingDetailWrapper.hidden = consolidated;
+
+    for (const [button, active] of [
+        [elements.shoppingConsolidatedTab, consolidated],
+        [elements.shoppingDetailTab, !consolidated]
+    ]) {
+        button.setAttribute('aria-pressed', String(active));
+        button.classList.toggle('button-primary', active);
+        button.classList.toggle('button-secondary', !active);
+    }
+}
+
+function renderConsolidatedShopping(plan) {
+    elements.shoppingConsolidatedBody.replaceChildren();
+
+    const available = Array.isArray(plan.consolidatedIngredients);
+
+    elements.shoppingConsolidatedTab.disabled = !available;
+    elements.shoppingConsolidationUnavailable.hidden = available;
+
+    if (!available) {
+        selectShoppingView(false);
+        return;
+    }
+
+    for (const ingredient of plan.consolidatedIngredients) {
+        const row = document.createElement('tr');
+        const warnings = ingredient.warnings || [];
+        const count = ingredient.sourcePositions?.length || 0;
+
+        const notes = [
+            ingredient.notes,
+            count > 1 ? `Agrupa ${count} cantidades de la receta.` : '',
+            ...warnings.map(code =>
+                shoppingWarnings[code] || 'Requiere revisión.')
+        ].filter(Boolean).join(' ');
+
+        const values = [
+            ingredient.name || 'Sin nombre',
+            warnings.length
+                ? 'Por revisar'
+                : shoppingQuantity(
+                    ingredient.requiredQuantity,
+                    ingredient.requiredQuantityMax,
+                    ingredient.requiredUnit
+                ),
+            notes || '—'
+        ];
+
+        for (const value of values) {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.append(cell);
+        }
+
+        if (warnings.length) {
+            row.classList.add('shopping-review-row');
+        }
+
+        elements.shoppingConsolidatedBody.append(row);
+    }
+
+    selectShoppingView(true);
+}
+
 function renderShoppingPlan(plan) {
     elements.shoppingTableBody.replaceChildren();
 
@@ -1426,6 +1505,8 @@ function renderShoppingPlan(plan) {
 
         elements.shoppingTableBody.append(row);
     }
+
+    renderConsolidatedShopping(plan);
 
     show(elements.shoppingResults);
 
@@ -1495,6 +1576,15 @@ elements.shoppingEditYield.addEventListener('click', async () => {
         await openEditEditor(shoppingRecipeId);
         elements.yieldQuantity.focus();
     }
+});
+
+
+elements.shoppingConsolidatedTab.addEventListener('click', () => {
+    selectShoppingView(true);
+});
+
+elements.shoppingDetailTab.addEventListener('click', () => {
+    selectShoppingView(false);
 });
 
 elements.shoppingForm.addEventListener('submit', handleShoppingSubmit);
