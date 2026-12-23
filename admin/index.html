@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | El Recetario de Shir</title>
-    <link rel="stylesheet" href="./css/admin.css">
+    <link rel="stylesheet" href="./css/admin.css?v=shopping-list-1">
 </head>
 <body>
     <div class="admin-shell">
@@ -195,6 +195,84 @@
                             type="button">
                             Siguiente
                         </button>
+                    </div>
+                </section>
+
+
+                <section id="shopping-view" hidden>
+                    <div class="section-heading">
+                        <div>
+                            <h2>Lista de compras</h2>
+                            <p id="shopping-recipe-name" class="muted"></p>
+                        </div>
+                        <button id="shopping-back" class="button button-secondary" type="button">
+                            Volver al listado
+                        </button>
+                    </div>
+
+                    <form id="shopping-form" class="panel form-section">
+                        <h3>Calcular cantidades</h3>
+                        <p id="shopping-yield" class="muted"></p>
+                        <div id="shopping-yield-warning"
+                             class="message" data-type="warning"
+                             role="alert" hidden>
+                            <p>
+                                Esta receta no tiene un rendimiento fijo
+                                expresado en porciones. Puedes indicar las
+                                porciones temporalmente o completar el
+                                rendimiento en la receta para futuras compras.
+                            </p>
+                            <button id="shopping-edit-yield"
+                                    class="button button-secondary" type="button">
+                                Completar rendimiento en la receta
+                            </button>
+                        </div>
+
+
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="shopping-people">Cantidad de personas</label>
+                                <input id="shopping-people" type="number"
+                                       min="1" max="10000" step="1" required>
+                            </div>
+
+                            <div id="shopping-base-field" class="field" hidden>
+                                <label for="shopping-base">
+                                    Porciones de la receta original
+                                </label>
+                                <input id="shopping-base" type="number"
+                                       min="1" max="10000" step="1">
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button id="shopping-calculate"
+                                    class="button button-primary" type="submit">
+                                Calcular ingredientes
+                            </button>
+                        </div>
+                    </form>
+
+                    <p id="shopping-message" class="message"
+                       role="status" aria-live="polite" hidden></p>
+
+                    <div id="shopping-results" class="panel form-section" hidden>
+                        <h3>Ingredientes necesarios</h3>
+                        <p id="shopping-summary" class="muted"></p>
+
+                        <div class="table-wrapper">
+                            <table class="recipes-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Ingrediente</th>
+                                        <th scope="col">Cantidad original</th>
+                                        <th scope="col">Cantidad necesaria</th>
+                                        <th scope="col">Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shopping-table-body"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
 
@@ -487,6 +565,6 @@
         </main>
     </div>
 
-    <script type="module" src="./js/admin.js?v=structured-recipes-1"></script>
+    <script type="module" src="./js/admin.js?v=shopping-list-3"></script>
 </body>
 </html>

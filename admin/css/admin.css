@@ -532,3 +532,26 @@ textarea:focus-visible {
         width: 100%;
     }
 }
+
+#shopping-view > .panel,
+#shopping-view > .message {
+    margin-bottom: 1rem;
+}
+
+#shopping-form .form-actions {
+    margin-top: 1rem;
+}
+
+#shopping-results .recipes-table {
+    min-width: 600px;
+}
+
+.message[data-type="warning"] {
+    background: #fff8e8;
+    color: #805600;
+    border-color: #d5b56e;
+}
+
+.shopping-review-row {
+    background: #fff8e8;
+}
