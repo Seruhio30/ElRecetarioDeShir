@@ -287,3 +287,11 @@ export async function getRecipeShoppingList(id, people, baseServings = null) {
         }
     });
 }
+
+export async function searchRecipeShoppingPrice(id, payload) {
+    return request(`/api/admin/recipes/${id}/shopping-price-search`, {
+        method: 'POST',
+        csrf: true,
+        body: payload
+    });
+}

@@ -14,8 +14,9 @@ import {
     updateAdminRecipeImage,
     deleteAdminRecipeImage,
     buildAdminMediaUrl,
-    getRecipeShoppingList
-} from './admin-api.js?v=shopping-list-1';
+    getRecipeShoppingList,
+    searchRecipeShoppingPrice
+} from './admin-api.js?v=shopping-price-1';
 
 const state = {
     session: null,
@@ -68,6 +69,14 @@ const elements = {
     shoppingConsolidatedWrapper: document.querySelector('#shopping-consolidated-wrapper'),
     shoppingDetailWrapper: document.querySelector('#shopping-detail-wrapper'),
     shoppingConsolidatedBody: document.querySelector('#shopping-consolidated-body'),
+    shoppingPriceResults: document.querySelector('#shopping-price-results'),
+    shoppingPriceTitle: document.querySelector('#shopping-price-title'),
+    shoppingPriceQuantity: document.querySelector('#shopping-price-quantity'),
+    shoppingPriceMessage: document.querySelector('#shopping-price-message'),
+    shoppingPriceSourceDate: document.querySelector('#shopping-price-source-date'),
+    shoppingPriceOffers: document.querySelector('#shopping-price-offers'),
+    shoppingPriceNotice: document.querySelector('#shopping-price-notice'),
+    shoppingPriceClose: document.querySelector('#shopping-price-close'),
     shoppingConsolidationUnavailable: document.querySelector('#shopping-consolidation-unavailable'),
     actionConfirmation: document.querySelector('#action-confirmation'),
 
@@ -1263,6 +1272,8 @@ elements.cancelAction.addEventListener('click', async () => {
 
 let shoppingRecipeId = null;
 let shoppingRequest = 0;
+let priceRequest = 0;
+let priceSearchBusy = false;
 
 const shoppingWarnings = {
     INGREDIENT_NAME_REQUIRED: 'Falta el nombre del ingrediente.',
@@ -1290,6 +1301,7 @@ function shoppingQuantity(min, max, unit) {
 }
 
 function resetShopping() {
+    clearShoppingPrice();
     shoppingRequest += 1;
     shoppingRecipeId = null;
     hide(elements.shoppingView);
@@ -1389,6 +1401,297 @@ function selectShoppingView(consolidated) {
     }
 }
 
+
+const commercialUnits = new Set([
+    'GRAM', 'KILOGRAM', 'MILLILITER', 'LITER', 'UNIT'
+]);
+
+const crcFormatter = new Intl.NumberFormat('es-CR', {
+    style: 'currency',
+    currency: 'CRC',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+});
+
+function canSearchShoppingPrice(ingredient) {
+    return Boolean(
+        ingredient.name &&
+        ingredient.sourcePositions?.length &&
+        Number(ingredient.requiredQuantity) > 0 &&
+        !ingredient.warnings?.length &&
+        commercialUnits.has(ingredient.requiredUnit)
+    );
+}
+
+function clearShoppingPrice() {
+    priceRequest += 1;
+    hide(elements.shoppingPriceResults);
+    hide(elements.shoppingPriceMessage);
+    hide(elements.shoppingPriceSourceDate);
+    hide(elements.shoppingPriceNotice);
+    elements.shoppingPriceOffers.replaceChildren();
+}
+
+function refreshPriceSearchButtons() {
+    for (const button of elements.shoppingConsolidatedBody
+            .querySelectorAll('[data-price-search]')) {
+        button.disabled = priceSearchBusy;
+    }
+}
+
+function showPriceMessage(message, type = 'success') {
+    elements.shoppingPriceMessage.textContent = message;
+    elements.shoppingPriceMessage.dataset.type = type;
+    show(elements.shoppingPriceMessage);
+}
+
+function offerMatches(first, second) {
+    if (!first || !second) return false;
+
+    const a = first.offer;
+    const b = second.offer;
+
+    return a.sourceUrl === b.sourceUrl &&
+        a.retailer === b.retailer &&
+        a.productName === b.productName &&
+        Number(a.priceCrc) === Number(b.priceCrc) &&
+        Number(a.packageQuantity) === Number(b.packageQuantity) &&
+        a.packageUnit === b.packageUnit;
+}
+
+function addPriceValue(container, label, value) {
+    const item = document.createElement('div');
+    item.className = 'shopping-price-value';
+
+    const caption = document.createElement('span');
+    caption.className = 'muted';
+    caption.textContent = label;
+
+    const amount = document.createElement('strong');
+    amount.textContent = value;
+
+    item.append(caption, amount);
+    container.append(item);
+}
+
+function renderShoppingPriceOffer(calculation, comparison) {
+    const offer = calculation.offer;
+
+    const card = document.createElement('article');
+    card.className = 'shopping-offer-card';
+
+    const heading = document.createElement('h4');
+    heading.textContent = offer.productName;
+
+    const retailer = document.createElement('p');
+    retailer.className = 'muted';
+    retailer.textContent = offer.retailer;
+
+    card.append(heading, retailer);
+
+    const badges = document.createElement('div');
+    badges.className = 'shopping-offer-badges';
+
+    for (const [best, label] of [
+        [comparison.bestPurchaseOffer, 'Menor desembolso'],
+        [comparison.bestConsumedCostOffer, 'Menor costo consumido']
+    ]) {
+        if (offerMatches(calculation, best)) {
+            const badge = document.createElement('span');
+            badge.className = 'shopping-offer-badge';
+            badge.textContent = label;
+            badges.append(badge);
+        }
+    }
+
+    card.append(badges);
+
+    const values = document.createElement('div');
+    values.className = 'shopping-price-values';
+
+    addPriceValue(values, 'Presentación',
+        shoppingQuantity(offer.packageQuantity, null, offer.packageUnit));
+
+    addPriceValue(values, 'Precio por paquete',
+        crcFormatter.format(offer.priceCrc));
+
+    addPriceValue(values, 'Paquetes necesarios',
+        shoppingNumber(calculation.packagesToBuy));
+
+    addPriceValue(values, 'Desembolso de compra',
+        crcFormatter.format(calculation.purchaseCostCrc));
+
+    const consumedMin = crcFormatter.format(calculation.consumedCostCrc);
+    const consumedMax = crcFormatter.format(calculation.consumedCostMaxCrc);
+
+    addPriceValue(values, 'Costo del ingrediente utilizado',
+        consumedMin === consumedMax
+            ? consumedMin
+            : `${consumedMin} – ${consumedMax}`);
+
+    addPriceValue(values, 'Sobrante respecto a lo requerido',
+        shoppingQuantity(
+            calculation.surplusQuantity, null, calculation.unit));
+
+    card.append(values);
+
+    try {
+        const url = new URL(offer.sourceUrl);
+
+        if (url.protocol === 'https:' && !url.username && !url.password) {
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'shopping-offer-link';
+            link.textContent = 'Ver producto en el comercio';
+            card.append(link);
+        }
+    } catch {
+        const note = document.createElement('p');
+        note.className = 'muted';
+        note.textContent = 'Fuente no disponible.';
+        card.append(note);
+    }
+
+    elements.shoppingPriceOffers.append(card);
+}
+
+function renderShoppingPriceResponse(response) {
+    const comparison = response.comparison;
+    const search = response.search;
+    const result = search.result;
+    const offers = comparison.comparableOffers || [];
+
+    elements.shoppingPriceOffers.replaceChildren();
+
+    const searchedAt = new Date(result.searchedAt);
+
+    elements.shoppingPriceSourceDate.textContent =
+        (search.fromCache
+            ? 'Resultado reutilizado sin una nueva búsqueda.'
+            : 'Resultado de la búsqueda comercial.') +
+        (Number.isNaN(searchedAt.getTime())
+            ? ''
+            : ' Consultado: ' +
+                searchedAt.toLocaleString('es-CR', {
+                    timeZone: 'America/Costa_Rica'
+                }));
+
+    show(elements.shoppingPriceSourceDate);
+
+    for (const offer of offers) {
+        renderShoppingPriceOffer(offer, comparison);
+    }
+
+    show(elements.shoppingPriceNotice);
+
+    const warnings = [...(result.warnings || [])];
+
+    if (comparison.rejectedOffers?.length) {
+        warnings.push(
+            'Se descartaron ofertas con unidades o cantidades incompatibles.'
+        );
+    }
+
+    if (!offers.length) {
+        showPriceMessage(
+            'No hay ofertas comerciales compatibles para este ingrediente. ' +
+                warnings.join(' '),
+            'warning'
+        );
+    } else if (warnings.length) {
+        showPriceMessage(warnings.join(' '), 'warning');
+    } else {
+        showPriceMessage(
+            `Se encontraron ${offers.length} ofertas comparables.`
+        );
+    }
+}
+
+async function handleShoppingPriceSearch(plan, ingredient, button) {
+    if (priceSearchBusy || !shoppingRecipeId
+            || elements.shoppingResults.hidden
+            || !canSearchShoppingPrice(ingredient)) {
+        return;
+    }
+
+    clearShoppingPrice();
+
+    const request = ++priceRequest;
+    const recipeId = shoppingRecipeId;
+
+    priceSearchBusy = true;
+    refreshPriceSearchButtons();
+    setButtonLoading(button, true, 'Buscando…');
+
+    elements.shoppingPriceTitle.textContent =
+        `Precios: ${ingredient.name}`;
+
+    elements.shoppingPriceQuantity.textContent =
+        'Cantidad necesaria: ' + shoppingQuantity(
+            ingredient.requiredQuantity,
+            ingredient.requiredQuantityMax,
+            ingredient.requiredUnit);
+
+    show(elements.shoppingPriceResults);
+    showPriceMessage('Consultando precios comerciales…');
+    elements.shoppingPriceResults.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+    });
+
+    const payload = {
+        people: plan.people,
+        baseServings: elements.shoppingBase.readOnly
+            ? null
+            : plan.baseServings,
+        sourcePosition: ingredient.sourcePositions[0],
+        expectedName: ingredient.name,
+        expectedQuantity: ingredient.requiredQuantity,
+        expectedQuantityMax: ingredient.requiredQuantityMax ?? null,
+        expectedUnit: ingredient.requiredUnit,
+        expectedNotes: ingredient.notes ?? null
+    };
+
+    try {
+        const response = await searchRecipeShoppingPrice(recipeId, payload);
+
+        if (request !== priceRequest) return;
+
+        renderShoppingPriceResponse(response);
+
+    } catch (error) {
+        if (request !== priceRequest) return;
+
+        if (error instanceof AdminApiError && error.isAuthenticationError) {
+            showLoggedOutUi('Tu sesión expiró. Inicia sesión nuevamente.');
+            return;
+        }
+
+        const messages = {
+            DISABLED: 'La búsqueda comercial aún está desactivada.',
+            QUOTA_EXHAUSTED: 'Se alcanzó el límite de consultas.',
+            CONFLICT: 'La receta cambió. Calcula nuevamente los ingredientes.',
+            REVIEW_REQUIRED: 'El ingrediente requiere revisión.',
+            BAD_REQUEST: 'Revisa los datos del ingrediente.',
+            NETWORK_ERROR: 'No se pudo conectar con el servidor.'
+        };
+
+        showPriceMessage(
+            messages[error.code] ||
+                'No se pudo obtener una comparación comercial.',
+            'error'
+        );
+    } finally {
+        priceSearchBusy = false;
+        setButtonLoading(button, false);
+        refreshPriceSearchButtons();
+    }
+}
+
+elements.shoppingPriceClose.addEventListener('click', clearShoppingPrice);
+
 function renderConsolidatedShopping(plan) {
     elements.shoppingConsolidatedBody.replaceChildren();
 
@@ -1436,6 +1739,29 @@ function renderConsolidatedShopping(plan) {
             row.classList.add('shopping-review-row');
         }
 
+        const actionCell = document.createElement('td');
+
+        if (canSearchShoppingPrice(ingredient)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'button button-secondary';
+            button.textContent = 'Buscar precios';
+            button.dataset.priceSearch = 'true';
+            button.disabled = priceSearchBusy;
+
+            button.addEventListener('click', () => {
+                handleShoppingPriceSearch(plan, ingredient, button);
+            });
+
+            actionCell.append(button);
+        } else {
+            const label = document.createElement('span');
+            label.className = 'muted';
+            label.textContent = 'Requiere revisión';
+            actionCell.append(label);
+        }
+
+        row.append(actionCell);
         elements.shoppingConsolidatedBody.append(row);
     }
 
@@ -1527,6 +1853,8 @@ async function handleShoppingSubmit(event) {
         return;
     }
 
+    clearShoppingPrice();
+
     const request = ++shoppingRequest;
     const id = shoppingRecipeId;
     const people = elements.shoppingPeople.value;
@@ -1596,6 +1924,7 @@ elements.shoppingBack.addEventListener('click', async () => {
 
 for (const input of [elements.shoppingPeople, elements.shoppingBase]) {
     input.addEventListener('input', () => {
+        clearShoppingPrice();
         hide(elements.shoppingResults);
         hide(elements.shoppingMessage);
     });

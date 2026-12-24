@@ -570,3 +570,67 @@ textarea:focus-visible {
 #shopping-consolidated-wrapper td:nth-child(2) {
     font-weight: 700;
 }
+
+.shopping-price-results {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    scroll-margin-top: 1rem;
+}
+
+.shopping-price-offers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 1rem;
+}
+
+.shopping-offer-card {
+    padding: 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    overflow-wrap: anywhere;
+}
+
+.shopping-offer-card h4 {
+    font-size: 1.05rem;
+    margin: 0 0 0.4rem;
+}
+
+.shopping-offer-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.shopping-offer-badge {
+    display: inline-block;
+    padding: 0.3rem 0.65rem;
+    color: var(--success);
+    background: #e6f1e7;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.shopping-price-values {
+    display: grid;
+    gap: 0.85rem;
+    margin: 1rem 0;
+}
+
+.shopping-price-value {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.shopping-offer-link {
+    display: inline-block;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+#shopping-consolidated-wrapper .recipes-table {
+    min-width: 650px;
+}
